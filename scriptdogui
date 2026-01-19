@@ -1,0 +1,678 @@
+-- Guilhermezinho Hub Premium
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+-- GUI Setup
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local TopBar = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
+local CloseButton = Instance.new("TextButton")
+local MinimizeButton = Instance.new("TextButton")
+local TabContainer = Instance.new("Frame")
+local ContentFrame = Instance.new("ScrollingFrame")
+
+-- FOV Circle
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness = 2
+FOVCircle.NumSides = 100
+FOVCircle.Radius = 200
+FOVCircle.Filled = false
+FOVCircle.Visible = false
+FOVCircle.ZIndex = 999
+FOVCircle.Transparency = 1
+FOVCircle.Color = Color3.fromRGB(255, 100, 150)
+
+ScreenGui.Parent = game.CoreGui
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.ResetOnSpawn = false
+
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+MainFrame.BorderSizePixel = 0
+MainFrame.Position = UDim2.new(0.3, 0, 0.2, 0)
+MainFrame.Size = UDim2.new(0, 550, 0, 400)
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.ClipsDescendants = true
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 12)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Parent = MainFrame
+MainStroke.Color = Color3.fromRGB(100, 150, 255)
+MainStroke.Thickness = 2
+MainStroke.Transparency = 0.5
+
+TopBar.Parent = MainFrame
+TopBar.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+TopBar.BorderSizePixel = 0
+TopBar.Size = UDim2.new(1, 0, 0, 50)
+
+local TopCorner = Instance.new("UICorner")
+TopCorner.CornerRadius = UDim.new(0, 12)
+TopCorner.Parent = TopBar
+
+local TopGradient = Instance.new("UIGradient")
+TopGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(100, 150, 255)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 100, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 100, 150))
+}
+TopGradient.Parent = TopBar
+
+Title.Parent = TopBar
+Title.BackgroundTransparency = 1
+Title.Position = UDim2.new(0, 15, 0, 0)
+Title.Size = UDim2.new(1, -100, 1, 0)
+Title.Font = Enum.Font.GothamBold
+Title.Text = "⚡ GUILHERMEZINHO HUB"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 20
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+CloseButton.Parent = TopBar
+CloseButton.BackgroundColor3 = Color3.fromRGB(255, 60, 80)
+CloseButton.BorderSizePixel = 0
+CloseButton.Position = UDim2.new(1, -40, 0, 10)
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.TextSize = 16
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(1, 0)
+CloseCorner.Parent = CloseButton
+
+MinimizeButton.Parent = TopBar
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+MinimizeButton.BorderSizePixel = 0
+MinimizeButton.Position = UDim2.new(1, -75, 0, 10)
+MinimizeButton.Size = UDim2.new(0, 30, 0, 30)
+MinimizeButton.Font = Enum.Font.GothamBold
+MinimizeButton.Text = "-"
+MinimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeButton.TextSize = 16
+
+local MinCorner = Instance.new("UICorner")
+MinCorner.CornerRadius = UDim.new(1, 0)
+MinCorner.Parent = MinimizeButton
+
+TabContainer.Parent = MainFrame
+TabContainer.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+TabContainer.BorderSizePixel = 0
+TabContainer.Position = UDim2.new(0, 0, 0, 50)
+TabContainer.Size = UDim2.new(0, 130, 1, -50)
+
+ContentFrame.Parent = MainFrame
+ContentFrame.BackgroundTransparency = 1
+ContentFrame.BorderSizePixel = 0
+ContentFrame.Position = UDim2.new(0, 140, 0, 60)
+ContentFrame.Size = UDim2.new(1, -150, 1, -70)
+ContentFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+ContentFrame.ScrollBarThickness = 4
+
+-- Variables
+local ESPEnabled = false
+local AimbotEnabled = false
+local AimbotLegitEnabled = false
+local TriggerbotEnabled = false
+local HealthBarEnabled = false
+local ShowFOV = false
+local AimBind = Enum.UserInputType.MouseButton2
+local SettingBind = false
+local LockedTarget = nil
+local CustomFOV = 70
+local AimFOV = 200
+local ShotCount = {}
+
+-- Tab System
+local Tabs = {"Aimbot", "Aimbot Legit", "Visual", "Settings"}
+local TabButtons = {}
+local TabContents = {}
+
+local function CreateTab(name, position)
+    local TabButton = Instance.new("TextButton")
+    TabButton.Parent = TabContainer
+    TabButton.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    TabButton.BorderSizePixel = 0
+    TabButton.Position = UDim2.new(0, 10, 0, 10 + (position * 50))
+    TabButton.Size = UDim2.new(1, -20, 0, 40)
+    TabButton.Font = Enum.Font.GothamBold
+    TabButton.Text = name
+    TabButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+    TabButton.TextSize = 11
+    
+    local TabCorner = Instance.new("UICorner")
+    TabCorner.CornerRadius = UDim.new(0, 8)
+    TabCorner.Parent = TabButton
+    
+    local Content = Instance.new("Frame")
+    Content.Parent = ContentFrame
+    Content.BackgroundTransparency = 1
+    Content.Size = UDim2.new(1, 0, 1, 0)
+    Content.Visible = false
+    
+    local Layout = Instance.new("UIListLayout")
+    Layout.Parent = Content
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Padding = UDim.new(0, 8)
+    
+    TabButtons[name] = TabButton
+    TabContents[name] = Content
+    
+    TabButton.MouseButton1Click:Connect(function()
+        for tabName, btn in pairs(TabButtons) do
+            btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+            btn.TextColor3 = Color3.fromRGB(200, 200, 200)
+            TabContents[tabName].Visible = false
+        end
+        TabButton.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+        TabButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+        Content.Visible = true
+    end)
+    
+    return Content
+end
+
+for i, tabName in ipairs(Tabs) do
+    CreateTab(tabName, i - 1)
+end
+
+TabButtons["Aimbot"].BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+TabButtons["Aimbot"].TextColor3 = Color3.fromRGB(255, 255, 255)
+TabContents["Aimbot"].Visible = true
+
+-- Button Creator
+local function CreateButton(parent, text, callback)
+    local Button = Instance.new("TextButton")
+    Button.Parent = parent
+    Button.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    Button.BorderSizePixel = 0
+    Button.Size = UDim2.new(1, -10, 0, 35)
+    Button.Font = Enum.Font.GothamBold
+    Button.Text = text .. ": OFF"
+    Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Button.TextSize = 13
+    
+    local BtnCorner = Instance.new("UICorner")
+    BtnCorner.CornerRadius = UDim.new(0, 8)
+    BtnCorner.Parent = Button
+    
+    local enabled = false
+    Button.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        Button.Text = text .. ": " .. (enabled and "ON" or "OFF")
+        Button.BackgroundColor3 = enabled and Color3.fromRGB(100, 255, 150) or Color3.fromRGB(40, 40, 50)
+        callback(enabled)
+    end)
+    
+    return Button
+end
+
+-- Slider Creator
+local function CreateSlider(parent, text, min, max, default, callback)
+    local SliderFrame = Instance.new("Frame")
+    SliderFrame.Parent = parent
+    SliderFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    SliderFrame.BorderSizePixel = 0
+    SliderFrame.Size = UDim2.new(1, -10, 0, 50)
+    
+    local SliderCorner = Instance.new("UICorner")
+    SliderCorner.CornerRadius = UDim.new(0, 8)
+    SliderCorner.Parent = SliderFrame
+    
+    local Label = Instance.new("TextLabel")
+    Label.Parent = SliderFrame
+    Label.BackgroundTransparency = 1
+    Label.Position = UDim2.new(0, 10, 0, 5)
+    Label.Size = UDim2.new(1, -20, 0, 20)
+    Label.Font = Enum.Font.GothamBold
+    Label.Text = text .. ": " .. default
+    Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Label.TextSize = 12
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    
+    local Slider = Instance.new("TextBox")
+    Slider.Parent = SliderFrame
+    Slider.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    Slider.BorderSizePixel = 0
+    Slider.Position = UDim2.new(0, 10, 0, 28)
+    Slider.Size = UDim2.new(1, -20, 0, 18)
+    Slider.Font = Enum.Font.Gotham
+    Slider.Text = tostring(default)
+    Slider.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Slider.TextSize = 11
+    
+    local SliderInnerCorner = Instance.new("UICorner")
+    SliderInnerCorner.CornerRadius = UDim.new(0, 4)
+    SliderInnerCorner.Parent = Slider
+    
+    Slider.FocusLost:Connect(function()
+        local value = tonumber(Slider.Text)
+        if value and value >= min and value <= max then
+            Label.Text = text .. ": " .. value
+            callback(value)
+        else
+            Slider.Text = tostring(default)
+        end
+    end)
+end
+
+-- Aimbot Tab
+local AimbotTab = TabContents["Aimbot"]
+
+CreateButton(AimbotTab, "🎯 Aimbot", function(enabled)
+    AimbotEnabled = enabled
+    if enabled then
+        AimbotLegitEnabled = false
+    end
+end)
+
+CreateButton(AimbotTab, "🔫 Triggerbot", function(enabled)
+    TriggerbotEnabled = enabled
+end)
+
+CreateButton(AimbotTab, "👁️ Ver FOV do Aimbot", function(enabled)
+    ShowFOV = enabled
+    FOVCircle.Visible = enabled
+end)
+
+local BindFrame = Instance.new("Frame")
+BindFrame.Parent = AimbotTab
+BindFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+BindFrame.BorderSizePixel = 0
+BindFrame.Size = UDim2.new(1, -10, 0, 35)
+
+local BindCorner = Instance.new("UICorner")
+BindCorner.CornerRadius = UDim.new(0, 8)
+BindCorner.Parent = BindFrame
+
+local BindLabel = Instance.new("TextLabel")
+BindLabel.Parent = BindFrame
+BindLabel.BackgroundTransparency = 1
+BindLabel.Position = UDim2.new(0, 10, 0, 0)
+BindLabel.Size = UDim2.new(0.5, -10, 1, 0)
+BindLabel.Font = Enum.Font.GothamBold
+BindLabel.Text = "🖱️ Aim Bind:"
+BindLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+BindLabel.TextSize = 12
+BindLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local BindButton = Instance.new("TextButton")
+BindButton.Parent = BindFrame
+BindButton.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+BindButton.BorderSizePixel = 0
+BindButton.Position = UDim2.new(0.5, 5, 0, 5)
+BindButton.Size = UDim2.new(0.5, -15, 1, -10)
+BindButton.Font = Enum.Font.GothamBold
+BindButton.Text = "MB2"
+BindButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+BindButton.TextSize = 12
+
+local BindBtnCorner = Instance.new("UICorner")
+BindBtnCorner.CornerRadius = UDim.new(0, 6)
+BindBtnCorner.Parent = BindButton
+
+CreateSlider(AimbotTab, "🎯 FOV do Aimbot", 0, 700, 200, function(value)
+    AimFOV = value
+    FOVCircle.Radius = value
+end)
+
+-- Aimbot Legit Tab
+local AimbotLegitTab = TabContents["Aimbot Legit"]
+
+CreateButton(AimbotLegitTab, "✨ Aimbot Legit", function(enabled)
+    AimbotLegitEnabled = enabled
+    if enabled then
+        AimbotEnabled = false
+        ShotCount = {}
+    end
+end)
+
+local InfoLabel = Instance.new("TextLabel")
+InfoLabel.Parent = AimbotLegitTab
+InfoLabel.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+InfoLabel.BorderSizePixel = 0
+InfoLabel.Size = UDim2.new(1, -10, 0, 60)
+InfoLabel.Font = Enum.Font.Gotham
+InfoLabel.Text = "ℹ️ Mira na barriga por 3 tiros,\ndepois vai para a cabeça\nautomaticamente!"
+InfoLabel.TextColor3 = Color3.fromRGB(200, 200, 255)
+InfoLabel.TextSize = 11
+InfoLabel.TextWrapped = true
+InfoLabel.TextYAlignment = Enum.TextYAlignment.Top
+
+local InfoCorner = Instance.new("UICorner")
+InfoCorner.CornerRadius = UDim.new(0, 8)
+InfoCorner.Parent = InfoLabel
+
+-- Visual Tab
+local VisualTab = TabContents["Visual"]
+
+CreateButton(VisualTab, "👁️ ESP", function(enabled)
+    ESPEnabled = enabled
+    if enabled then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                SetupESPForPlayer(player)
+            end
+        end
+    else
+        for _, player in pairs(Players:GetPlayers()) do
+            RemoveESP(player)
+        end
+    end
+end)
+
+CreateButton(VisualTab, "❤️ Health Bar", function(enabled)
+    HealthBarEnabled = enabled
+    if not enabled then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player.Character and player.Character:FindFirstChild("Head") then
+                local healthBar = player.Character.Head:FindFirstChild("HealthBar")
+                if healthBar then healthBar:Destroy() end
+            end
+        end
+    end
+end)
+
+-- Settings Tab (CORRIGIDO)
+local SettingsTab = TabContents["Settings"]
+
+CreateSlider(SettingsTab, "📷 Camera FOV", 70, 120, 70, function(value)
+    CustomFOV = value
+    Camera.FieldOfView = value
+end)
+
+-- ESP Functions
+function CreateESP(player)
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local highlight = Instance.new("Highlight")
+        highlight.Parent = player.Character
+        highlight.FillColor = Color3.fromRGB(255, 100, 150)
+        highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+        highlight.FillTransparency = 0.5
+        highlight.OutlineTransparency = 0
+        highlight.Name = "ESPHighlight"
+        
+        if player.Character:FindFirstChild("Head") then
+            local BillboardGui = Instance.new("BillboardGui")
+            local TextLabel = Instance.new("TextLabel")
+            
+            BillboardGui.Parent = player.Character.Head
+            BillboardGui.AlwaysOnTop = true
+            BillboardGui.Size = UDim2.new(0, 100, 0, 30)
+            BillboardGui.StudsOffset = Vector3.new(0, 2, 0)
+            BillboardGui.Name = "ESPName"
+            
+            TextLabel.Parent = BillboardGui
+            TextLabel.BackgroundTransparency = 1
+            TextLabel.Size = UDim2.new(1, 0, 1, 0)
+            TextLabel.Text = player.Name
+            TextLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+            TextLabel.TextStrokeTransparency = 0
+            TextLabel.TextSize = 12
+            TextLabel.Font = Enum.Font.GothamBold
+        end
+    end
+end
+
+function RemoveESP(player)
+    if player.Character then
+        local highlight = player.Character:FindFirstChild("ESPHighlight")
+        if highlight then highlight:Destroy() end
+        if player.Character:FindFirstChild("Head") and player.Character.Head:FindFirstChild("ESPName") then
+            player.Character.Head.ESPName:Destroy()
+        end
+    end
+end
+
+function SetupESPForPlayer(player)
+    if player ~= LocalPlayer then
+        player.CharacterAdded:Connect(function(character)
+            wait(0.5)
+            if ESPEnabled then
+                CreateESP(player)
+            end
+        end)
+        
+        if player.Character then
+            CreateESP(player)
+        end
+    end
+end
+
+-- Aim Functions
+local function GetClosestPlayerHead()
+    local closestPlayer = nil
+    local shortestDistance = math.huge
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
+            local head = player.Character.Head
+            local screenPoint, onScreen = Camera:WorldToScreenPoint(head.Position)
+            
+            if onScreen then
+                local distance = (Vector2.new(screenPoint.X, screenPoint.Y) - Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)).Magnitude
+                
+                if distance < AimFOV and distance < shortestDistance then
+                    closestPlayer = player
+                    shortestDistance = distance
+                end
+            end
+        end
+    end
+    
+    return closestPlayer
+end
+
+-- Buttons
+CloseButton.MouseButton1Click:Connect(function()
+    FOVCircle:Remove()
+    ScreenGui:Destroy()
+end)
+
+local minimized = false
+MinimizeButton.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    local tween = TweenService:Create(MainFrame, TweenInfo.new(0.3), {
+        Size = minimized and UDim2.new(0, 550, 0, 50) or UDim2.new(0, 550, 0, 400)
+    })
+    tween:Play()
+end)
+
+BindButton.MouseButton1Click:Connect(function()
+    SettingBind = true
+    BindButton.Text = "..."
+end)
+
+UserInputService.InputBegan:Connect(function(input)
+    if SettingBind then
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            AimBind = Enum.UserInputType.MouseButton1
+            BindButton.Text = "MB1"
+        elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+            AimBind = Enum.UserInputType.MouseButton2
+            BindButton.Text = "MB2"
+        elseif input.UserInputType == Enum.UserInputType.MouseButton3 then
+            AimBind = Enum.UserInputType.MouseButton3
+            BindButton.Text = "MB3"
+        end
+        SettingBind = false
+    end
+end)
+
+-- Gradient Animation
+spawn(function()
+    while wait(0.05) do
+        TopGradient.Rotation = TopGradient.Rotation + 1
+    end
+end)
+
+-- FOV Keeper (CORRIGIDO)
+RunService.Heartbeat:Connect(function()
+    Camera.FieldOfView = CustomFOV
+end)
+
+-- Aimbot
+local AimActive = false
+UserInputService.InputBegan:Connect(function(input)
+    if (AimbotEnabled or AimbotLegitEnabled) and input.UserInputType == AimBind then
+        AimActive = true
+        LockedTarget = GetClosestPlayerHead()
+        if AimbotLegitEnabled and LockedTarget then
+            if not ShotCount[LockedTarget.UserId] then
+                ShotCount[LockedTarget.UserId] = 0
+            end
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == AimBind then
+        AimActive = false
+        LockedTarget = nil
+    end
+end)
+
+-- Detectar tiros para Aimbot Legit
+local lastShot = 0
+UserInputService.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 and AimbotLegitEnabled and LockedTarget then
+        local currentTime = tick()
+        if currentTime - lastShot > 0.1 then
+            ShotCount[LockedTarget.UserId] = (ShotCount[LockedTarget.UserId] or 0) + 1
+            lastShot = currentTime
+        end
+    end
+end)
+
+-- Triggerbot
+spawn(function()
+    while wait(0.1) do
+        if TriggerbotEnabled then
+            local target = GetClosestPlayerHead()
+            if target and target.Character and target.Character:FindFirstChild("Head") then
+                local head = target.Character.Head
+                local screenPos = Camera:WorldToScreenPoint(head.Position)
+                local centerScreen = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+                local distance = (Vector2.new(screenPos.X, screenPos.Y) - centerScreen).Magnitude
+                
+                if distance < 50 then
+                    mouse1press()
+                    wait(0.05)
+                    mouse1release()
+                    wait(0.3)
+                end
+            end
+        end
+    end
+end)
+
+-- Main Loop
+RunService.RenderStepped:Connect(function()
+    -- Update FOV Circle
+    if ShowFOV then
+        FOVCircle.Visible = true
+        FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+        FOVCircle.Radius = AimFOV
+    else
+        FOVCircle.Visible = false
+    end
+    
+    -- Aimbot Normal
+    if AimbotEnabled and AimActive then
+        local target = LockedTarget
+        if not target or not target.Character or not target.Character:FindFirstChild("Head") or not target.Character:FindFirstChild("Humanoid") or target.Character.Humanoid.Health <= 0 then
+            target = GetClosestPlayerHead()
+            LockedTarget = target
+        end
+        
+        if target and target.Character and target.Character:FindFirstChild("Head") then
+            local head = target.Character.Head
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, head.Position)
+        end
+    end
+    
+    -- Aimbot Legit
+    if AimbotLegitEnabled and AimActive then
+        local target = LockedTarget
+        if not target or not target.Character or not target.Character:FindFirstChild("Humanoid") or target.Character.Humanoid.Health <= 0 then
+            target = GetClosestPlayerHead()
+            LockedTarget = target
+            if target then
+                ShotCount[target.UserId] = 0
+            end
+        end
+        
+        if target and target.Character then
+            local shots = ShotCount[target.UserId] or 0
+            local aimPart = nil
+            
+            if shots < 3 then
+                aimPart = target.Character:FindFirstChild("LowerTorso") or target.Character:FindFirstChild("Torso")
+            else
+                aimPart = target.Character:FindFirstChild("Head")
+            end
+            
+            if aimPart then
+                Camera.CFrame = CFrame.new(Camera.CFrame.Position, aimPart.Position)
+            end
+        end
+    end
+    
+    -- Health Bar
+    if HealthBarEnabled then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") and player.Character:FindFirstChild("Humanoid") then
+                local head = player.Character.Head
+                local humanoid = player.Character.Humanoid
+                
+                if not head:FindFirstChild("HealthBar") then
+                    local billboard = Instance.new("BillboardGui")
+                    billboard.Name = "HealthBar"
+                    billboard.Parent = head
+                    billboard.Size = UDim2.new(0, 100, 0, 10)
+                    billboard.StudsOffset = Vector3.new(0, 3, 0)
+                    billboard.AlwaysOnTop = true
+                    
+                    local bar = Instance.new("Frame")
+                    bar.Parent = billboard
+                    bar.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+                    bar.BorderSizePixel = 0
+                    bar.Size = UDim2.new(1, 0, 1, 0)
+                    
+                    local corner = Instance.new("UICorner")
+                    corner.CornerRadius = UDim.new(0, 4)
+                    corner.Parent = bar
+                else
+                    local bar = head.HealthBar:FindFirstChildOfClass("Frame")
+                    if bar then
+                        bar.Size = UDim2.new(humanoid.Health / humanoid.MaxHealth, 0, 1, 0)
+                        bar.BackgroundColor3 = Color3.fromRGB(255 * (1 - humanoid.Health / humanoid.MaxHealth), 255 * (humanoid.Health / humanoid.MaxHealth), 0)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- Setup ESP
+for _, player in pairs(Players:GetPlayers()) do
+    if player ~= LocalPlayer then
+        SetupESPForPlayer(player)
+    end
+end
+
+Players.PlayerAdded:Connect(function(player)
+    SetupESPForPlayer(player)
+end)
+
+print("Guilhermezinho Hub carregado! FOV corrigido!")
